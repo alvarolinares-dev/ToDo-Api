@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: TODO-API - Sistema de gestión de tareas serverless
+
+Globals:
+  Function:
+    Timeout: 10
+    Runtime: nodejs20.x
+    MemorySize: 256
+
+Resources:
+  # Tabla DynamoDB para almacenar las tareas
+  TodoTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: todo-api-table
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+      Tags:
+        - Key: Project
+          Value: TODO-API
+        - Key: Environment
+          Value: Production
+
+  # Función Lambda principal
+  TodoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: TODO-API-Function
+      CodeUri: ./
+      Handler: dist/index.handler
+      Description: Función Lambda para gestionar tareas (GET y POST)
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TodoTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TodoTable
+      Events:
+        GetTodos:
+          Type: Api
+          Properties:
+            Path: /todos
+            Method: GET
+        CreateTodo:
+          Type: Api
+          Properties:
+            Path: /todos
+            Method: POST
+        OptionsMethod:
+          Type: Api
+          Properties:
+            Path: /todos
+            Method: OPTIONS
+
+Outputs:
+  TodoApiUrl:
+    Description: "URL del API Gateway para acceder a las tareas"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/todos"
+    Export:
+      Name: TodoApiUrl
+  
+  TodoTableName:
+    Description: "Nombre de la tabla DynamoDB"
+    Value: !Ref TodoTable
+    Export:
+      Name: TodoTableName
+    
+  TodoFunctionArn:
+    Description: "ARN de la función Lambda"
+    Value: !GetAtt TodoFunction.Arn
+    Export:
+      Name: TodoFunctionArn
+
+  TodoFunctionName:
+    Description: "Nombre de la función Lambda"
+    Value: !Ref TodoFunction
